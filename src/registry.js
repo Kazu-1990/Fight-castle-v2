@@ -113,7 +113,11 @@ function logLine(entry) {
   if (entry.type === "edit") return `✏️ ${time} — ${who(entry, "uid")} پروفایلش را ویرایش کرد.`;
   if (entry.type === "delete") return `🗑 ${time} — ${who(entry, "uid")} ${who(entry, "target")} را حذف کرد.`;
   if (entry.type === "cancel") return `🛑 ${time} — ${who(entry, "uid")} مبارزه را کنسل کرد.`;
-  if (entry.type === "reset") return `🔄 ${time} — ${who(entry, "uid")} و ${who(entry, "target")} ریست جدول Board را نهایی کردند.`;
+  if (entry.type === "reset") {
+    return entry.target
+      ? `🔄 ${time} — ${who(entry, "uid")} و ${who(entry, "target")} ریست جدول Board را نهایی کردند.`
+      : `🔄 ${time} — ${who(entry, "uid")} جدول Board را ریست کرد.`;
+  }
   if (entry.type === "onhere" || entry.type === "offhere") {
     const group = entry.chat_title ? `«${entry.chat_title}»` : `${entry.chat}`;
     return `${entry.type === "onhere" ? "🟢" : "🔴"} ${time} — ${who(entry, "uid")} ربات را در گروه ${group} ${entry.type === "onhere" ? "روشن" : "خاموش"} کرد.`;
@@ -170,9 +174,9 @@ export function formatBoardMessages(rows) {
   if (!rows.length) return ["ℹ️ هنوز هیچ‌کس برد ثبت‌شده‌ای ندارد."];
   const lines = ["🏆 <b>Board</b>", ""];
   rows.forEach((r, i) => {
-    const pct = Math.round((r.wins / r.games) * 1000) / 10;
-    lines.push(`${i + 1}. ${esc(r.name)} ${esc(r.family)} — 🎮 ${r.games} | 🏆 ${r.wins} | 📊 ${pct}%`);
+    lines.push(`${i + 1}. ${esc(r.name)} ${esc(r.family)} — 🏆 برد: ${r.wins} | ⭐ امتیاز: ${r.points}`);
   });
+  lines.push("", "هر برد ۲+ امتیاز | هر باخت ۱− امتیاز");
   return chunkLines(lines);
 }
 
@@ -261,9 +265,13 @@ export class Registry {
 
   async getBoard() {
     const users = (await this.allUsers()).filter((u) => boardOf(u).wins >= 1 && boardOf(u).games >= 1);
+    // امتیاز = ۲ به ازای هر برد، منهای ۱ به ازای هر باخت
     return users
-      .map((u) => ({ name: u.name, family: u.family, games: boardOf(u).games, wins: boardOf(u).wins }))
-      .sort((a, b) => b.wins / b.games - a.wins / a.games || b.wins - a.wins || a.games - b.games);
+      .map((u) => {
+        const { games, wins } = boardOf(u);
+        return { name: u.name, family: u.family, games, wins, losses: games - wins, points: wins * 2 - (games - wins) };
+      })
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || a.games - b.games);
   }
 
   async resetBoard() {
