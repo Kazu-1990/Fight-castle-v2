@@ -14,6 +14,7 @@ import {
   parseCommand,
   chunkLines,
   formatLogMessages,
+  formatBoardMessages,
   sendProfileCard,
 } from "./registry.js";
 
@@ -256,7 +257,11 @@ async function handlePrivateMessage(reg, env, tg, message) {
     if (cmd || /^(حذف|شاپ|اینو|پروفایل|لقب)\s+[0-9۰-۹]+$/.test(text)) await reg.clearNickPending(user.id);
     if (cmd === "/on") return toggleBot(reg, env, tg, chatId, user.id, true);
     if (cmd === "/off") return toggleBot(reg, env, tg, chatId, user.id, false);
-    if (cmd === "/board" || cmd === "/reset") {
+    if (cmd === "/board") {
+      for (const chunk of formatBoardMessages(await reg.getBoard())) await tg.sendText(env, chatId, chunk);
+      return;
+    }
+    if (cmd === "/reset") {
       await tg.sendText(env, chatId, "ℹ️ این دستور فقط در گروه کار می‌کند.");
       return;
     }
@@ -488,7 +493,7 @@ export async function handleRegistryRequest(storage, env, request, tg) {
     if (op === "getBoard") return Response.json({ rows: await reg.getBoard() });
     if (op === "resetBoard") {
       await reg.resetBoard();
-      await reg.addLog({ type: "reset", uid: data.by, target: data.confirmer });
+      await reg.addLog({ type: "reset", uid: data.by });
       return Response.json({ ok: true });
     }
     if (op === "getState") return Response.json({ enabled: await reg.isEnabledFor(data.chat_id) });
