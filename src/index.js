@@ -579,13 +579,13 @@ export class FightRoom extends DurableObject {
         for (const chunk of formatBoardMessages(res?.rows || [])) await sendText(this.env, chat.id, chunk);
         return;
       }
-      // /reset: نیاز به تایید یک کارمند دیگر
+      // /reset: همان کارمند باید با «بله» تایید کند (سابقه پروفایل‌ها پاک نمی‌شود)
       const token = crypto.randomUUID().slice(0, 8);
       await this.ctx.storage.put("reset_request", { token, by: user.id });
-      await sendText(this.env, chat.id, "🔄 برای پاک کردن کل اطلاعات جدول Board لازم است که یک کارمند دیگر تایید کند.", {
+      await sendText(this.env, chat.id, "🔄 مطمئنی می‌خواهی Board ریست شود؟\n(سابقه مبارزه‌ی افراد در پروفایلشان پاک نمی‌شود.)", {
         inline_keyboard: [[
-          { text: "❌ کنسل", callback_data: `rst|no|${token}` },
-          { text: "✅ تایید", callback_data: `rst|ok|${token}` },
+          { text: "✅ بله", callback_data: `rst|ok|${token}` },
+          { text: "❌ خیر", callback_data: `rst|no|${token}` },
         ]],
       });
       return;
@@ -754,6 +754,10 @@ export class FightRoom extends DurableObject {
       await answerCallback(this.env, query.id, "⛔ فقط کارمندان ثبت‌نام‌شده.", true);
       return;
     }
+    if (user.id !== request.by) {
+      await answerCallback(this.env, query.id, "⛔ فقط کارمندی که دستور را زده می‌تواند جواب بدهد.", true);
+      return;
+    }
     if (parts[1] === "no") {
       await this.ctx.storage.delete("reset_request");
       await answerCallback(this.env, query.id, "لغو شد.");
@@ -761,14 +765,10 @@ export class FightRoom extends DurableObject {
       return;
     }
     if (parts[1] === "ok") {
-      if (user.id === request.by) {
-        await answerCallback(this.env, query.id, "⛔ تایید باید توسط یک کارمند دیگر انجام شود.", true);
-        return;
-      }
       await this.ctx.storage.delete("reset_request");
-      await callRegistry(this.env, "resetBoard", { by: request.by, confirmer: user.id });
+      await callRegistry(this.env, "resetBoard", { by: request.by });
       await answerCallback(this.env, query.id, "✅ ریست شد.");
-      await editText(this.env, chatId, messageId, "✅ جدول Board ریست شد. تعداد بازی‌ها و بردها صفر شد.");
+      await editText(this.env, chatId, messageId, "✅ جدول Board ریست شد. سابقه مبارزه‌ی افراد در پروفایلشان باقی ماند.");
       return;
     }
     await answerCallback(this.env, query.id, "دکمه ناشناخته است.", true);
