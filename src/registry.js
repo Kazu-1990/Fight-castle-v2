@@ -171,12 +171,12 @@ export async function sendProfileCard(env, tg, chatId, profile) {
 
 // جدول Board: فقط افرادی که حداقل یک برد دارند، مرتب‌شده بر اساس درصد برد
 export function formatBoardMessages(rows) {
-  if (!rows.length) return ["ℹ️ هنوز هیچ‌کس برد ثبت‌شده‌ای ندارد."];
+  if (!rows.length) return ["🏆 <b>Board</b>\n\nNo wins recorded yet."];
   const lines = ["🏆 <b>Board</b>", ""];
   rows.forEach((r, i) => {
-    lines.push(`${i + 1}. ${esc(r.name)} ${esc(r.family)} — 🏆 برد: ${r.wins} | ⭐ امتیاز: ${r.points}`);
+    lines.push(`${i + 1}. ${esc(r.name)} ${esc(r.family)} — 🏆 Wins: ${r.wins} | ⭐ Points: ${r.points}`);
   });
-  lines.push("", "هر برد ۲+ امتیاز | هر باخت ۱− امتیاز");
+  lines.push("", "Win: +2 points | Loss: -1 point");
   return chunkLines(lines);
 }
 
@@ -215,6 +215,17 @@ export class Registry {
   }
   async clearNickPending(staffId) {
     await this.s.delete(`nick:${staffId}`);
+  }
+
+  // درخواست ریست Board در پیوی (توکن تایید)
+  async getResetToken(staffId) {
+    return (await this.s.get(`reset:${staffId}`)) || null;
+  }
+  async setResetToken(staffId, token) {
+    await this.s.put(`reset:${staffId}`, token);
+  }
+  async clearResetToken(staffId) {
+    await this.s.delete(`reset:${staffId}`);
   }
 
   async getSnapshot(staffId) {
