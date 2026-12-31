@@ -262,7 +262,15 @@ async function handlePrivateMessage(reg, env, tg, message) {
       return;
     }
     if (cmd === "/reset") {
-      await tg.sendText(env, chatId, "ℹ️ این دستور فقط در گروه کار می‌کند.");
+      // همان کارمند باید با «بله» تایید کند (سابقه پروفایل‌ها پاک نمی‌شود)
+      const token = crypto.randomUUID().slice(0, 8);
+      await reg.setResetToken(user.id, token);
+      await tg.sendText(env, chatId, "🔄 مطمئنی می‌خواهی Board ریست شود؟\n(سابقه مبارزه‌ی افراد در پروفایلشان پاک نمی‌شود.)", {
+        inline_keyboard: [[
+          { text: "✅ بله", callback_data: `rst|ok|${token}` },
+          { text: "❌ خیر", callback_data: `rst|no|${token}` },
+        ]],
+      });
       return;
     }
     if (cmd === "/list") return sendList(reg, env, tg, chatId, user.id);
@@ -400,6 +408,31 @@ async function handlePrivateCallback(reg, env, tg, query) {
       await reg.deleteUser(uid);
       await tg.answerCallback(env, query.id, "🗑 حذف شد.");
       await tg.editText(env, chatId, messageId, `🗑 <b>${esc(target.name)}</b> حذف شد.`);
+      return;
+    }
+  }
+
+  if (parts[0] === "rst") {
+    if (!isStaff(user.id) || !(await reg.getUser(user.id))) {
+      await tg.answerCallback(env, query.id, "⛔ فقط کارمندان ثبت‌نام‌شده.", true);
+      return;
+    }
+    const token = await reg.getResetToken(user.id);
+    if (!token || token !== parts[2]) {
+      await tg.answerCallback(env, query.id, "این درخواست دیگر معتبر نیست.", true);
+      return;
+    }
+    await reg.clearResetToken(user.id);
+    if (parts[1] === "no") {
+      await tg.answerCallback(env, query.id, "لغو شد.");
+      await tg.editText(env, chatId, messageId, "❎ ریست جدول Board لغو شد.");
+      return;
+    }
+    if (parts[1] === "ok") {
+      await reg.resetBoard();
+      await reg.addLog({ type: "reset", uid: user.id });
+      await tg.answerCallback(env, query.id, "✅ ریست شد.");
+      await tg.editText(env, chatId, messageId, "✅ جدول Board ریست شد. سابقه مبارزه‌ی افراد در پروفایلشان باقی ماند.");
       return;
     }
   }
